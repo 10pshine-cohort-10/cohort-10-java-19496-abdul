@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-const API_URL = 'http://localhost:8080/api/auth';
+const API_URL = 'http://localhost:8080/api';
 
 const api = axios.create({
   baseURL: API_URL,
@@ -9,7 +9,18 @@ const api = axios.create({
   },
 });
 
-export const registerUser = (userData) => api.post('/register', userData);
-export const loginUser = (loginData) => api.post('/login', loginData);
+// Request Interceptor: Har request ke sath token bhejein
+api.interceptors.request.use((config) => {
+    // Dono jagah se token check karein
+    const token = localStorage.getItem('token') || sessionStorage.getItem('token');
+    if (token) {
+        config.headers.Authorization = `Bearer ${token}`;
+    }
+    return config;
+});
+
+export const registerUser = (userData) => api.post('/auth/register', userData);
+export const loginUser = (loginData) => api.post('/auth/login', loginData);
+export const getProfile = () => api.get('/users/profile'); 
 
 export default api;

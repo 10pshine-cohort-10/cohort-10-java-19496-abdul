@@ -7,20 +7,40 @@ const Login = () => {
   const [formData, setFormData] = useState({ email: '', password: '' });
   const [error, setError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(false);
+  const [isLoading, setIsLoading] = useState(false); // Double submit block karne ke liye
   const navigate = useNavigate();
 
   const handleChange = (e) => {
+    // Jab user type kare to purana error hata dein
+    if (error) setError('');
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    
+    // Agar pehle se loading hai to dobara submit na ho
+    if (isLoading) return; 
+
+    setIsLoading(true);
+    setError('');
+
     try {
       const response = await loginUser(formData);
-      localStorage.setItem('token', response.data.token);
+      
+      // Remember Me logic
+      if (rememberMe) {
+        localStorage.setItem('token', response.data.token);
+      } else {
+        sessionStorage.setItem('token', response.data.token);
+      }
+      
       navigate('/dashboard');
     } catch (err) {
       setError(err.response?.data?.error || 'Login failed. Try again.');
+    } finally {
+      setIsLoading(false); // Request khatam hone par button wapas chalu karein
     }
   };
 
@@ -53,8 +73,8 @@ const Login = () => {
                 </div>
                 <input 
                   type="text" name="email" placeholder="name@company.com or +1 (415) 000-0000" 
-                  onChange={handleChange} required
-                  className="w-full pl-10 pr-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all text-sm" 
+                  onChange={handleChange} required disabled={isLoading}
+                  className="w-full pl-10 pr-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all text-sm disabled:bg-gray-100 disabled:cursor-not-allowed" 
                 />
               </div>
             </div>
@@ -67,25 +87,34 @@ const Login = () => {
                 </div>
                 <input 
                   type={showPassword ? "text" : "password"} name="password" placeholder="Enter your password" 
-                  onChange={handleChange} required
-                  className="w-full pl-10 pr-10 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all text-sm" 
+                  onChange={handleChange} required disabled={isLoading}
+                  className="w-full pl-10 pr-10 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all text-sm disabled:bg-gray-100 disabled:cursor-not-allowed" 
                 />
-                <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600">
+                <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600" aria-label={showPassword ? "Hide password" : "Show password"}>
                   <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
                 </button>
               </div>
             </div>
 
-            <div className="flex items-center justify-between text-sm mt-2">
+            <div className="flex items-center text-sm mt-2">
               <label className="flex items-center text-gray-600 cursor-pointer">
-                <input type="checkbox" className="mr-2 rounded border-gray-300 text-blue-600 focus:ring-blue-500" />
+                <input 
+                  type="checkbox" 
+                  className="mr-2 rounded border-gray-300 text-blue-600 focus:ring-blue-500" 
+                  checked={rememberMe}
+                  onChange={(e) => setRememberMe(e.target.checked)}
+                  disabled={isLoading}
+                />
                 Remember Me
               </label>
-              <a href="#" className="font-semibold text-blue-600 hover:text-blue-700">Forgot Password?</a>
             </div>
 
-            <button type="submit" className="w-full bg-[#1A56DB] hover:bg-blue-700 text-white font-medium py-2.5 rounded-lg transition-colors mt-2">
-              Sign In
+            <button 
+              type="submit" 
+              disabled={isLoading}
+              className={`w-full text-white font-medium py-2.5 rounded-lg transition-colors mt-2 flex justify-center items-center ${isLoading ? 'bg-blue-400 cursor-not-allowed' : 'bg-[#1A56DB] hover:bg-blue-700'}`}
+            >
+              {isLoading ? 'Signing In...' : 'Sign In'}
             </button>
           </form>
 

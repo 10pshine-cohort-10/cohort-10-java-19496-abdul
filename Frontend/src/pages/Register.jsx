@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { registerUser } from '../services/api';
 import loginImage from '../assets/login-illustration.png';
@@ -10,6 +10,7 @@ const Register = () => {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [timeoutId, setTimeoutId] = useState(null);
   const navigate = useNavigate();
 
   const handleChange = (e) => {
@@ -21,11 +22,23 @@ const Register = () => {
     try {
       await registerUser(formData);
       setSuccess('Registration successful! Redirecting to login...');
-      setTimeout(() => navigate('/login'), 2000);
+      
+      const id = setTimeout(() => navigate('/login'), 2000);
+      setTimeoutId(id);
+
     } catch (err) {
       setError(err.response?.data?.error || 'Registration failed.');
     }
   };
+
+  // Cleanup function (timeout cancel karne ke liye)
+  useEffect(() => {
+    return () => {
+      if (timeoutId) {
+        clearTimeout(timeoutId);
+      }
+    };
+  }, [timeoutId]);
 
   return (
     <div className="flex h-screen w-full bg-[#F8F9FA]">
@@ -92,7 +105,7 @@ const Register = () => {
                 </div>
                 <input type={showPassword ? "text" : "password"} name="password" placeholder="Minimum 8 characters" onChange={handleChange} required
                   className="w-full pl-10 pr-10 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all text-sm" />
-                <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600">
+                <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600" aria-label={showPassword ? "Hide password" : "Show password"}>
                   <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
                 </button>
               </div>
