@@ -24,13 +24,20 @@ public class JwtUtil {
                 .compact();
     }
 
-    // 2. Token se Email nikalne ke liye (JJWT 0.13.0 ke naye methods ke sath)
+    // 2. Token se Email nikalne ke liye (Error Handling ke sath)
     public String extractEmail(String token) {
-        return Jwts.parser()
-                .verifyWith(key)
-                .build()
-                .parseSignedClaims(token)
-                .getPayload()
-                .getSubject();
+        try {
+            return Jwts.parser()
+                    .verifyWith(key)
+                    .build()
+                    .parseSignedClaims(token)
+                    .getPayload()
+                    .getSubject();
+        } catch (Exception e) {
+            // Agar token expire ho gaya hai, invalid hai, ya kharab hai
+            // to crash hone ke bajaye null return karein
+            System.out.println("JWT parsing failed: " + e.getMessage());
+            return null;
+        }
     }
 }

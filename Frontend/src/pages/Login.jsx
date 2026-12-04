@@ -8,11 +8,10 @@ const Login = () => {
   const [error, setError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
-  const [isLoading, setIsLoading] = useState(false); // Double submit block karne ke liye
+  const [isLoading, setIsLoading] = useState(false);
   const navigate = useNavigate();
 
   const handleChange = (e) => {
-    // Jab user type kare to purana error hata dein
     if (error) setError('');
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
@@ -20,7 +19,6 @@ const Login = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     
-    // Agar pehle se loading hai to dobara submit na ho
     if (isLoading) return; 
 
     setIsLoading(true);
@@ -29,7 +27,11 @@ const Login = () => {
     try {
       const response = await loginUser(formData);
       
-      // Remember Me logic
+      // Step 1: Dono jagah se purana token remove karein (Security Fix)
+      localStorage.removeItem('token');
+      sessionStorage.removeItem('token');
+
+      // Step 2: Naya token sahi jagah save karein
       if (rememberMe) {
         localStorage.setItem('token', response.data.token);
       } else {
@@ -40,7 +42,7 @@ const Login = () => {
     } catch (err) {
       setError(err.response?.data?.error || 'Login failed. Try again.');
     } finally {
-      setIsLoading(false); // Request khatam hone par button wapas chalu karein
+      setIsLoading(false); 
     }
   };
 

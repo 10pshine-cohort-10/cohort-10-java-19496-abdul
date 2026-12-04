@@ -6,9 +6,16 @@ import Dashboard from './pages/Dashboard';
 
 // 1. Protected Route Component
 const ProtectedRoute = () => {
-  // Dono jagah se token check karein (localStorage ya sessionStorage)
-  const token = localStorage.getItem('token') || sessionStorage.getItem('token');
+  let token = null;
   
+  try {
+    // Dono jagah se token check karein (localStorage ya sessionStorage)
+    token = localStorage.getItem('token') || sessionStorage.getItem('token');
+  } catch (error) {
+    console.error("Storage access failed in ProtectedRoute:", error);
+    // Agar storage block hai to token null rahega aur user login par chala jayega
+  }
+
   // Agar token nahi hai to login par bhej dein
   if (!token) {
     return <Navigate to="/login" replace />;
