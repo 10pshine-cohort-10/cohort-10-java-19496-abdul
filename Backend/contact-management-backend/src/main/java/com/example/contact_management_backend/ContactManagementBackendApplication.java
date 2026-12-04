@@ -1,14 +1,13 @@
 package com.example.contact_management_backend;
 
-import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
 
-@SpringBootTest
-class ContactManagementBackendApplicationTests {
+@SpringBootApplication
+public class ContactManagementBackendApplication {
 
-	@Test
-	void contextLoads() {
-		// Verifies that the Spring context loads successfully
+	public static void main(String[] args) {
+		SpringApplication.run(ContactManagementBackendApplication.class, args);
 	}
 
 }
