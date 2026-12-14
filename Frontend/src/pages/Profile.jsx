@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { getProfile, changePassword } from '../services/api';
 
@@ -7,30 +7,54 @@ const Profile = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [passwordData, setPasswordData] = useState({ currentPassword: '', newPassword: '', confirmNewPassword: '' });
   const [message, setMessage] = useState({ type: '', text: '' });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const timeoutRef = useRef(null);
   const navigate = useNavigate();
 
   useEffect(() => {
     getProfile()
-      .then((res) => setUser(res.data))
+      .then((res) => {
+        setUser(res.data);
+        setError('');
+      })
       .catch((err) => {
         if (err.response?.status === 401 || err.response?.status === 403) {
           navigate('/login');
+        } else {
+          setError('Network error: Failed to load profile. Please try again later.');
         }
-      });
+      })
+      .finally(() => setLoading(false));
   }, [navigate]);
 
+  // Cleanup timeout on unmount
+  useEffect(() => {
+    return () => {
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    };
+  }, []);
+
   const handleLogout = () => {
-    localStorage.removeItem('token');
-    sessionStorage.removeItem('token');
+    try {
+      localStorage.removeItem('token');
+      sessionStorage.removeItem('token');
+    } catch (error) {
+      console.error("Storage access failed during logout:", error);
+    }
     navigate('/login');
   };
 
   const handlePasswordChange = async (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
+    setIsSubmitting(true);
     setMessage({ type: '', text: '' });
 
     if (passwordData.newPassword !== passwordData.confirmNewPassword) {
       setMessage({ type: 'error', text: 'Passwords do not match!' });
+      setIsSubmitting(false);
       return;
     }
 
@@ -40,17 +64,25 @@ const Profile = () => {
         newPassword: passwordData.newPassword
       });
       setMessage({ type: 'success', text: res.data.message });
-      setTimeout(() => {
+      
+      // Cancel previous timer if any
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+      
+      timeoutRef.current = setTimeout(() => {
         setIsModalOpen(false);
         setPasswordData({ currentPassword: '', newPassword: '', confirmNewPassword: '' });
         setMessage({ type: '', text: '' });
       }, 2000);
     } catch (err) {
       setMessage({ type: 'error', text: err.response?.data?.error || 'Failed to change password' });
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
-  if (!user) return <div className="flex h-screen items-center justify-center">Loading...</div>;
+  if (loading) return <div className="flex h-screen items-center justify-center text-gray-500">Loading...</div>;
+  if (error) return <div className="flex h-screen items-center justify-center text-red-500">{error}</div>;
+  if (!user) return null;
 
   return (
     <div className="flex h-screen w-full bg-[#F8F9FA] font-sans">
@@ -84,7 +116,6 @@ const Profile = () => {
 
       {/* Main Content */}
       <div className="flex-1 overflow-y-auto">
-        {/* Top Navbar */}
         <div className="bg-white border-b border-gray-200 h-16 flex items-center justify-between px-8">
           <h1 className="text-xl font-bold text-gray-800">My Profile</h1>
           <div className="flex items-center gap-3">
@@ -95,10 +126,7 @@ const Profile = () => {
           </div>
         </div>
 
-        {/* Content Body */}
         <div className="p-8 max-w-5xl mx-auto space-y-6">
-          
-          {/* Header Card */}
           <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 flex items-center justify-between">
             <div className="flex items-center gap-4">
               <div className="w-16 h-16 bg-gray-100 border border-gray-200 rounded-full flex items-center justify-center text-xl font-bold text-gray-500">
@@ -124,7 +152,6 @@ const Profile = () => {
             </div>
           </div>
 
-          {/* Details Card */}
           <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
             <div className="mb-6">
               <h3 className="text-lg font-bold text-gray-900">Personal Details</h3>
@@ -150,7 +177,6 @@ const Profile = () => {
             </div>
           </div>
 
-          {/* Info Card */}
           <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
              <div className="mb-6">
               <h3 className="text-lg font-bold text-gray-900">Account Information</h3>
@@ -163,7 +189,7 @@ const Profile = () => {
               </div>
               <div>
                 <p className="text-xs font-semibold text-gray-500 mb-1">Member Since</p>
-                <p className="text-sm font-medium text-gray-900">January 14, 2025</p>
+                <p className="text-sm font-medium text-gray-900">{new Date(user.createdAt).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</p>
               </div>
               <div>
                 <p className="text-xs font-semibold text-gray-500 mb-1">Account Status</p>
@@ -171,7 +197,6 @@ const Profile = () => {
               </div>
             </div>
           </div>
-
         </div>
       </div>
 
@@ -218,8 +243,8 @@ const Profile = () => {
                 <button type="button" onClick={() => setIsModalOpen(false)} className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-50">
                   Cancel
                 </button>
-                <button type="submit" className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium">
-                  Reset Password
+                <button type="submit" disabled={isSubmitting} className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium disabled:opacity-50">
+                  {isSubmitting ? 'Resetting...' : 'Reset Password'}
                 </button>
               </div>
             </form>

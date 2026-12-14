@@ -9,13 +9,29 @@ const api = axios.create({
   },
 });
 
-// Request Interceptor: Har request ke sath token bhejein
+// Request Interceptor: Har request ke sath token bhejein (storage failures handle karte hue)
 api.interceptors.request.use((config) => {
-    const token = localStorage.getItem('token') || sessionStorage.getItem('token');
-    if (token) {
-        config.headers.Authorization = `Bearer ${token}`;
+  let token = null;
+
+  try {
+    token = localStorage.getItem('token');
+  } catch (error) {
+    console.error("Failed to read from localStorage:", error);
+  }
+
+  if (!token) {
+    try {
+      token = sessionStorage.getItem('token');
+    } catch (error) {
+      console.error("Failed to read from sessionStorage:", error);
     }
-    return config;
+  }
+
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+
+  return config;
 });
 
 export const registerUser = (userData) => api.post('/auth/register', userData);
