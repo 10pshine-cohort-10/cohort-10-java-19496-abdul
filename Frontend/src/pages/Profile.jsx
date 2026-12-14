@@ -74,7 +74,8 @@ const Profile = () => {
         setMessage({ type: '', text: '' });
       }, 2000);
     } catch (err) {
-      setMessage({ type: 'error', text: err.response?.data?.error || 'Failed to change password' });
+      const msg = err.response?.data?.error || 'Failed to change password';
+      setMessage({ type: 'error', text: msg });
     } finally {
       setIsSubmitting(false);
     }
