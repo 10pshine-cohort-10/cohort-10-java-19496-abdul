@@ -38,12 +38,17 @@ public class AuthService {
     }
 
     public String loginUser(LoginRequest request) {
-        User user = userRepository.findByEmail(request.getEmail())
-                .orElseGet(() -> userRepository.findByPhoneNumber(request.getEmail())
-                        .orElseThrow(() -> new RuntimeException("User not found with this email/phone")));
+        User user;
+        if (request.getEmail().contains("@")) {
+            user = userRepository.findByEmail(request.getEmail())
+                    .orElseThrow(() -> new RuntimeException("Invalid email or password"));
+        } else {
+            user = userRepository.findByPhoneNumber(request.getEmail())
+                    .orElseThrow(() -> new RuntimeException("Invalid email or password"));
+        }
 
         if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
-            throw new RuntimeException("Invalid password!");
+            throw new RuntimeException("Invalid email or password");
         }
 
         return jwtUtil.generateToken(user.getEmail());

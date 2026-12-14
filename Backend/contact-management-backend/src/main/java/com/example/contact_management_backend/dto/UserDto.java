@@ -1,6 +1,7 @@
 package com.example.contact_management_backend.dto;
 
 import lombok.Data;
+import java.time.LocalDateTime;
 
 @Data
 public class UserDto {
@@ -9,4 +10,5 @@ public class UserDto {
     private String lastName;
     private String email;
     private String phoneNumber;
+    private LocalDateTime createdAt;
 }

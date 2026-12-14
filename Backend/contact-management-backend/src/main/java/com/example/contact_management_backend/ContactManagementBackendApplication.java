@@ -9,5 +9,4 @@ public class ContactManagementBackendApplication {
 	public static void main(String[] args) {
 		SpringApplication.run(ContactManagementBackendApplication.class, args);
 	}
-
 }
