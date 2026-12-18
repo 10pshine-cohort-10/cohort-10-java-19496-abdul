@@ -1,13 +1,14 @@
-
 package com.example.contact_management_backend.service;
 
-import com.example.contact_management_backend.dto.UserDto;
 import com.example.contact_management_backend.dto.ChangePasswordRequest;
+import com.example.contact_management_backend.dto.UserDto;
 import com.example.contact_management_backend.entity.User;
+import com.example.contact_management_backend.exception.InvalidPasswordException;
+import com.example.contact_management_backend.exception.UserNotFoundException;
 import com.example.contact_management_backend.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
 
 @Service
 @RequiredArgsConstructor
@@ -18,7 +19,7 @@ public class UserService {
 
     public UserDto getUserProfile(String email) {
         User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new UserNotFoundException("User not found"));
 
         UserDto dto = new UserDto();
         dto.setId(user.getId());
@@ -26,28 +27,19 @@ public class UserService {
         dto.setLastName(user.getLastName());
         dto.setEmail(user.getEmail());
         dto.setPhoneNumber(user.getPhoneNumber());
-
+        dto.setCreatedAt(user.getCreatedAt());
         return dto;
     }
 
     public void changePassword(String email, ChangePasswordRequest request) {
-
         User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new UserNotFoundException("User not found"));
 
-        // Verify current password
-        if (!passwordEncoder.matches(
-                request.getCurrentPassword(),
-                user.getPassword())) {
-
-            throw new RuntimeException("Incorrect current password");
+        if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPassword())) {
+            throw new InvalidPasswordException("Incorrect current password");
         }
 
-        // Encode and save new password
-        user.setPassword(
-                passwordEncoder.encode(request.getNewPassword())
-        );
-
+        user.setPassword(passwordEncoder.encode(request.getNewPassword()));
         userRepository.save(user);
     }
 }

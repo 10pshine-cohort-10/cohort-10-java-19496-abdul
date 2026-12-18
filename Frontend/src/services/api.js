@@ -9,34 +9,47 @@ const api = axios.create({
   },
 });
 
-// Request Interceptor: Har request ke sath token bhejein (storage failures handle karte hue)
-api.interceptors.request.use((config) => {
-  let token = null;
+// Helper: consistent token retrieval (tab-scoped first, then persistent)
+export const getStoredToken = () => {
+  try {
+    const sessionToken = sessionStorage.getItem('token');
+    if (sessionToken) return sessionToken;
+  } catch (error) {
+    console.error("Failed to read from sessionStorage:", error);
+  }
 
   try {
-    token = localStorage.getItem('token');
+    return localStorage.getItem('token');
   } catch (error) {
     console.error("Failed to read from localStorage:", error);
+    return null;
   }
+};
 
-  if (!token) {
-    try {
-      token = sessionStorage.getItem('token');
-    } catch (error) {
-      console.error("Failed to read from sessionStorage:", error);
+// Request Interceptor: Token ko config se attach karein
+api.interceptors.request.use((config) => {
+  // Agar config mein already token set hai (from component), use karein
+  if (!config.headers.Authorization) {
+    const token = config.token || getStoredToken();
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
     }
   }
-
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
-
   return config;
 });
 
 export const registerUser = (userData) => api.post('/auth/register', userData);
 export const loginUser = (loginData) => api.post('/auth/login', loginData);
-export const getProfile = () => api.get('/users/profile');
-export const changePassword = (passwordData) => api.post('/users/change-password', passwordData);
+
+// Protected calls: token explicitly pass karein
+export const getProfile = (token) =>
+  api.get('/users/profile', {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+
+export const changePassword = (passwordData, token) =>
+  api.post('/users/change-password', passwordData, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
 
 export default api;

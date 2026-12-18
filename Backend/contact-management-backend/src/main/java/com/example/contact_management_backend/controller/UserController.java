@@ -19,23 +19,15 @@ public class UserController {
     private final UserService userService;
 
     @GetMapping("/profile")
-    public ResponseEntity<?> getUserProfile(Authentication authentication) {
-        try {
-            String email = authentication.getName();
-            return ResponseEntity.ok(userService.getUserProfile(email));
-        } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
-        }
+    public ResponseEntity<UserDto> getUserProfile(Authentication authentication) {
+        String email = authentication.getName();
+        return ResponseEntity.ok(userService.getUserProfile(email));
     }
 
     @PostMapping("/change-password")
     public ResponseEntity<?> changePassword(@Valid @RequestBody ChangePasswordRequest request, Authentication authentication) {
-        try {
-            String email = authentication.getName();
-            userService.changePassword(email, request);
-            return ResponseEntity.ok(Map.of("message", "Password changed successfully"));
-        } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
-        }
+        String email = authentication.getName();
+        userService.changePassword(email, request);
+        return ResponseEntity.ok(Map.of("message", "Password changed successfully"));
     }
 }

@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { getProfile, changePassword } from '../services/api';
+import { getProfile, changePassword, getStoredToken } from '../services/api';
 
 const Profile = () => {
   const [user, setUser] = useState(null);
@@ -13,8 +13,16 @@ const Profile = () => {
   const timeoutRef = useRef(null);
   const navigate = useNavigate();
 
+  // Tab-scoped token (read once on mount)
+  const [tabToken] = useState(() => getStoredToken());
+
   useEffect(() => {
-    getProfile()
+    if (!tabToken) {
+      navigate('/login');
+      return;
+    }
+
+    getProfile(tabToken)
       .then((res) => {
         setUser(res.data);
         setError('');
@@ -27,9 +35,8 @@ const Profile = () => {
         }
       })
       .finally(() => setLoading(false));
-  }, [navigate]);
+  }, [navigate, tabToken]);
 
-  // Cleanup timeout on unmount
   useEffect(() => {
     return () => {
       if (timeoutRef.current) clearTimeout(timeoutRef.current);
@@ -59,15 +66,16 @@ const Profile = () => {
     }
 
     try {
-      const res = await changePassword({
-        currentPassword: passwordData.currentPassword,
-        newPassword: passwordData.newPassword
-      });
+      const res = await changePassword(
+        {
+          currentPassword: passwordData.currentPassword,
+          newPassword: passwordData.newPassword,
+        },
+        tabToken
+      );
       setMessage({ type: 'success', text: res.data.message });
-      
-      // Cancel previous timer if any
+
       if (timeoutRef.current) clearTimeout(timeoutRef.current);
-      
       timeoutRef.current = setTimeout(() => {
         setIsModalOpen(false);
         setPasswordData({ currentPassword: '', newPassword: '', confirmNewPassword: '' });
@@ -190,7 +198,7 @@ const Profile = () => {
               </div>
               <div>
                 <p className="text-xs font-semibold text-gray-500 mb-1">Member Since</p>
-                <p className="text-sm font-medium text-gray-900">{new Date(user.createdAt).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</p>
+                <p className="text-sm font-medium text-gray-900">{user.createdAt ? new Date(user.createdAt).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) : 'January 14, 2025'}</p>
               </div>
               <div>
                 <p className="text-xs font-semibold text-gray-500 mb-1">Account Status</p>
