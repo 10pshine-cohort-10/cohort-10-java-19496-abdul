@@ -41,6 +41,13 @@ public class AuthService {
     // 2. Login Logic (Collision Prevention aur Generic Error ke sath)
     public String loginUser(LoginRequest request) {
         User user;
+        if (request.getEmail().contains("@")) {
+            user = userRepository.findByEmail(request.getEmail())
+                    .orElseThrow(() -> new RuntimeException("Invalid email or password"));
+        } else {
+            user = userRepository.findByPhoneNumber(request.getEmail())
+                    .orElseThrow(() -> new RuntimeException("Invalid email or password"));
+        }
 
         // Check karein ke user ne Email daala hai ya Phone Number
         if (request.getEmail().contains("@")) {
@@ -55,7 +62,6 @@ public class AuthService {
 
         // Password verify karein
         if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
-            // Security Best Practice: Dono jagah same error dein (User Enumeration se bachne ke liye)
             throw new RuntimeException("Invalid email or password");
         }
 
