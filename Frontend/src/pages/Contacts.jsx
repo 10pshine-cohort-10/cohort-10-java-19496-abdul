@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { getContacts, getStoredToken } from '../services/api';
+import CreateContactModal from '../components/CreateContactModal';
 
 const Contacts = () => {
   const [contacts, setContacts] = useState([]);
@@ -9,18 +10,16 @@ const Contacts = () => {
   const [totalElements, setTotalElements] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const debounceRef = useRef(null);
   const navigate = useNavigate();
   const [tabToken] = useState(() => getStoredToken());
 
-  useEffect(() => {
-    if (!tabToken) { navigate('/login'); return; }
-    fetchContacts(0);
-  }, [navigate, tabToken]);
-
-  const fetchContacts = async (pageNum) => {
+  const fetchContacts = useCallback(async (pageNum, search = searchQuery) => {
     setLoading(true);
     try {
-      const res = await getContacts(pageNum, 10, tabToken);
+      const res = await getContacts(pageNum, 10, search, tabToken);
       setContacts(res.data.content);
       setPage(res.data.number);
       setTotalPages(res.data.totalPages);
@@ -30,6 +29,27 @@ const Contacts = () => {
       if (err.response?.status === 401 || err.response?.status === 403) navigate('/login');
       else setError('Failed to load contacts.');
     } finally { setLoading(false); }
+  }, [navigate, tabToken, searchQuery]);
+
+  useEffect(() => {
+    if (!tabToken) { navigate('/login'); return; }
+    fetchContacts(0);
+  }, [navigate, tabToken, fetchContacts]);
+
+  // Cleanup debounce timer on unmount
+  useEffect(() => {
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
+  }, []);
+
+  const handleSearchChange = (e) => {
+    const value = e.target.value;
+    setSearchQuery(value);
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => {
+      fetchContacts(0, value);
+    }, 300);
   };
 
   const handleLogout = () => {
@@ -74,7 +94,7 @@ const Contacts = () => {
 
       {/* Main */}
       <div className="flex-1 flex flex-col overflow-y-auto">
-        {/* Mobile Top Bar (CodeRabbit fix) */}
+        {/* Mobile Top Bar */}
         <div className="md:hidden flex items-center justify-between bg-white border-b border-gray-200 px-4 py-3">
           <span className="font-bold text-blue-600 text-sm">Contact Manager</span>
           <div className="flex items-center gap-3">
@@ -86,20 +106,33 @@ const Contacts = () => {
         {/* Top Nav (desktop) */}
         <div className="hidden md:flex bg-white border-b border-gray-200 h-16 items-center justify-between px-8">
           <h1 className="text-xl font-bold text-gray-800">All Contacts</h1>
-          <input placeholder="Search contacts..." className="border rounded-lg px-3 py-1.5 text-sm w-64" />
+          <input
+            value={searchQuery}
+            onChange={handleSearchChange}
+            placeholder="Search contacts..."
+            className="border rounded-lg px-3 py-1.5 text-sm w-64"
+          />
         </div>
 
         <div className="p-8 max-w-6xl mx-auto w-full">
           <div className="flex justify-between items-center mb-2">
             <h2 className="text-2xl font-bold text-gray-900">My Contacts</h2>
-            <button className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700">
+            <button
+              onClick={() => setIsModalOpen(true)}
+              className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700"
+            >
               + Add New Contact
             </button>
           </div>
           <p className="text-sm text-gray-500 mb-6">{totalElements} total contacts</p>
 
           <div className="flex gap-3 mb-4">
-            <input placeholder="Search by first name or last name..." className="flex-1 border rounded-lg px-3 py-2 text-sm" />
+            <input
+              value={searchQuery}
+              onChange={handleSearchChange}
+              placeholder="Search by first name or last name..."
+              className="flex-1 border rounded-lg px-3 py-2 text-sm"
+            />
             <select className="border rounded-lg px-3 py-2 text-sm">
               <option>Sort: First Name (A-Z)</option>
             </select>
@@ -110,7 +143,9 @@ const Contacts = () => {
           ) : error ? (
             <div className="text-center py-8 text-red-500">{error}</div>
           ) : contacts.length === 0 ? (
-            <div className="bg-white rounded-xl p-8 text-center text-gray-500">No contacts yet.</div>
+            <div className="bg-white rounded-xl p-8 text-center text-gray-500">
+              {searchQuery ? 'No contacts found.' : 'No contacts yet.'}
+            </div>
           ) : (
             <div className="bg-white rounded-xl shadow-sm border overflow-hidden">
               <table className="w-full">
@@ -142,6 +177,14 @@ const Contacts = () => {
           )}
         </div>
       </div>
+
+      {/* Create Contact Modal */}
+      <CreateContactModal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        onSuccess={() => fetchContacts(0)}
+        token={tabToken}
+      />
     </div>
   );
 };

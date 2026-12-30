@@ -10,4 +10,10 @@ import org.springframework.stereotype.Repository;
 public interface ContactRepository extends JpaRepository<Contact, Long> {
 
     Page<Contact> findByOwnerEmail(String ownerEmail, Pageable pageable);
+
+    Page<Contact> findByOwnerEmailAndFirstNameContainingIgnoreCaseOrOwnerEmailAndLastNameContainingIgnoreCase(
+            String ownerEmail1, String firstName,
+            String ownerEmail2, String lastName,
+            Pageable pageable
+    );
 }
