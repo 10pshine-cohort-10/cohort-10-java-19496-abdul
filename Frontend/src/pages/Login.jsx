@@ -34,7 +34,7 @@ const Login = () => {
         sessionStorage.setItem('token', response.data.token);
       }
       
-      navigate('/dashboard');
+      navigate('/contacts');
     } catch (err) {
       setError(err.response?.data?.error || 'Login failed. Try again.');
     } finally {

@@ -2,7 +2,7 @@ import { BrowserRouter as Router, Routes, Route, Navigate, Outlet } from 'react-
 import './App.css';
 import Login from './pages/Login';
 import Register from './pages/Register';
-import Dashboard from './pages/Dashboard';
+import Contacts from './pages/Contacts';
 import Profile from './pages/Profile';
 
 const ProtectedRoute = () => {
@@ -28,7 +28,7 @@ function App() {
         <Route path="/register" element={<Register />} />
 
         <Route element={<ProtectedRoute />}>
-          <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/contacts" element={<Contacts />} />
           <Route path="/profile" element={<Profile />} />
         </Route>
       </Routes>

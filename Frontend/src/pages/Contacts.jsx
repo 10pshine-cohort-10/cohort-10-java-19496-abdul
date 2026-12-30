@@ -1,0 +1,132 @@
+import { useEffect, useState } from 'react';
+import { useNavigate, Link } from 'react-router-dom';
+import { getContacts, getStoredToken } from '../services/api';
+
+const Contacts = () => {
+  const [contacts, setContacts] = useState([]);
+  const [page, setPage] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const [totalElements, setTotalElements] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const navigate = useNavigate();
+  const [tabToken] = useState(() => getStoredToken());
+
+  useEffect(() => {
+    if (!tabToken) { navigate('/login'); return; }
+    fetchContacts(0);
+  }, [navigate, tabToken]);
+
+  const fetchContacts = async (pageNum) => {
+    setLoading(true);
+    try {
+      const res = await getContacts(pageNum, 10, tabToken);
+      setContacts(res.data.content);
+      setPage(res.data.number);
+      setTotalPages(res.data.totalPages);
+      setTotalElements(res.data.totalElements);
+      setError('');
+    } catch (err) {
+      if (err.response?.status === 401 || err.response?.status === 403) navigate('/login');
+      else setError('Failed to load contacts.');
+    } finally { setLoading(false); }
+  };
+
+  const handleLogout = () => {
+    try { localStorage.removeItem('token'); sessionStorage.removeItem('token'); } catch (e) { console.error(e); }
+    navigate('/login');
+  };
+
+  return (
+    <div className="flex h-screen w-full bg-[#F8F9FA] font-sans">
+      {/* Sidebar */}
+      <div className="w-[250px] bg-white border-r border-gray-200 flex flex-col justify-between py-6 px-4 shadow-sm hidden md:flex">
+        <div>
+          <div className="flex items-center gap-2 mb-8 px-2">
+            <div className="bg-blue-600 text-white p-1.5 rounded-md">
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3.001 3.001 0 00-2.83 2M15 11h3m-3 4h2"></path></svg>
+            </div>
+            <span className="font-bold text-gray-900 leading-tight">Contact<br/><span className="text-sm font-medium">Management System</span></span>
+          </div>
+          <div className="space-y-1">
+            <Link to="/contacts" className="flex items-center gap-3 px-3 py-2.5 bg-blue-50 text-blue-700 rounded-lg">
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+              <span className="font-medium text-sm">All Contacts</span>
+            </Link>
+            <Link to="/profile" className="flex items-center gap-3 px-3 py-2.5 text-gray-600 hover:bg-gray-50 rounded-lg">
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path></svg>
+              <span className="font-medium text-sm">My Profile</span>
+            </Link>
+          </div>
+        </div>
+        <button onClick={handleLogout} className="flex items-center gap-3 px-3 py-2.5 text-gray-600 hover:bg-red-50 hover:text-red-600 rounded-lg">
+          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
+          <span className="font-medium text-sm">Logout</span>
+        </button>
+      </div>
+
+      {/* Main */}
+      <div className="flex-1 flex flex-col overflow-y-auto">
+        {/* Top Nav */}
+        <div className="bg-white border-b border-gray-200 h-16 flex items-center justify-between px-8">
+          <h1 className="text-xl font-bold text-gray-800">All Contacts</h1>
+          <input placeholder="Search contacts..." className="border rounded-lg px-3 py-1.5 text-sm w-64" />
+        </div>
+
+        <div className="p-8 max-w-6xl mx-auto w-full">
+          <div className="flex justify-between items-center mb-2">
+            <h2 className="text-2xl font-bold text-gray-900">My Contacts</h2>
+            <button className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700">
+              + Add New Contact
+            </button>
+          </div>
+          <p className="text-sm text-gray-500 mb-6">{totalElements} total contacts</p>
+
+          <div className="flex gap-3 mb-4">
+            <input placeholder="Search by first name or last name..." className="flex-1 border rounded-lg px-3 py-2 text-sm" />
+            <select className="border rounded-lg px-3 py-2 text-sm">
+              <option>Sort: First Name (A-Z)</option>
+            </select>
+          </div>
+
+          {loading ? (
+            <div className="text-center py-8 text-gray-500">Loading...</div>
+          ) : error ? (
+            <div className="text-center py-8 text-red-500">{error}</div>
+          ) : contacts.length === 0 ? (
+            <div className="bg-white rounded-xl p-8 text-center text-gray-500">No contacts yet.</div>
+          ) : (
+            <div className="bg-white rounded-xl shadow-sm border overflow-hidden">
+              <table className="w-full">
+                <thead className="bg-gray-50 border-b">
+                  <tr>
+                    <th className="text-left px-6 py-3 text-xs font-semibold text-gray-500 uppercase">Name</th>
+                    <th className="text-left px-6 py-3 text-xs font-semibold text-gray-500 uppercase">Title</th>
+                    <th className="text-left px-6 py-3 text-xs font-semibold text-gray-500 uppercase">Email</th>
+                    <th className="text-left px-6 py-3 text-xs font-semibold text-gray-500 uppercase">Phone</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {contacts.map(c => (
+                    <tr key={c.id} className="border-b last:border-b-0 hover:bg-gray-50">
+                      <td className="px-6 py-4 text-sm font-medium text-gray-900">{c.firstName} {c.lastName}</td>
+                      <td className="px-6 py-4 text-sm text-gray-600">{c.title || '—'}</td>
+                      <td className="px-6 py-4 text-sm text-gray-600">{c.emails?.[0]?.address || '—'}</td>
+                      <td className="px-6 py-4 text-sm text-gray-600">{c.phones?.[0]?.number || '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <div className="flex justify-between items-center px-6 py-4 border-t bg-gray-50">
+                <button disabled={page === 0} onClick={() => fetchContacts(page - 1)} className="px-4 py-2 text-sm bg-white border rounded-lg disabled:opacity-50">Previous</button>
+                <span className="text-sm text-gray-600">Page {page + 1} of {totalPages}</span>
+                <button disabled={page >= totalPages - 1} onClick={() => fetchContacts(page + 1)} className="px-4 py-2 text-sm bg-white border rounded-lg disabled:opacity-50">Next</button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
+export default Contacts;
