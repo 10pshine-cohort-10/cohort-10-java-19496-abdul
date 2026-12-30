@@ -1,0 +1,44 @@
+package com.example.contact_management_backend.service;
+
+import com.example.contact_management_backend.dto.ContactDto;
+import com.example.contact_management_backend.dto.EmailDto;
+import com.example.contact_management_backend.dto.PhoneDto;
+import com.example.contact_management_backend.entity.Contact;
+import com.example.contact_management_backend.repository.ContactRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+public class ContactService {
+
+    private final ContactRepository contactRepository;
+
+    public Page<ContactDto> getContacts(String ownerEmail, int page, int size) {
+        Pageable pageable = PageRequest.of(page, size, Sort.by("firstName").ascending());
+        return contactRepository.findByOwnerEmail(ownerEmail, pageable).map(this::mapToDto);
+    }
+
+    private ContactDto mapToDto(Contact contact) {
+        return ContactDto.builder()
+                .id(contact.getId())
+                .firstName(contact.getFirstName())
+                .lastName(contact.getLastName())
+                .title(contact.getTitle())
+                .emails(contact.getEmails().stream()
+                        .map(e -> new EmailDto(e.getLabel(), e.getAddress()))
+                        .collect(Collectors.toList()))
+                .phones(contact.getPhones().stream()
+                        .map(p -> new PhoneDto(p.getLabel(), p.getNumber()))
+                        .collect(Collectors.toList()))
+                .createdAt(contact.getCreatedAt())
+                .updatedAt(contact.getUpdatedAt())
+                .build();
+    }
+}
