@@ -39,8 +39,8 @@ const Contacts = () => {
 
   return (
     <div className="flex h-screen w-full bg-[#F8F9FA] font-sans">
-      {/* Sidebar */}
-      <div className="w-[250px] bg-white border-r border-gray-200 flex flex-col justify-between py-6 px-4 shadow-sm hidden md:flex">
+      {/* Desktop Sidebar */}
+      <div className="w-[250px] bg-white border-r border-gray-200 flex-col justify-between py-6 px-4 shadow-sm hidden md:flex">
         <div>
           <div className="flex items-center gap-2 mb-8 px-2">
             <div className="bg-blue-600 text-white p-1.5 rounded-md">
@@ -59,16 +59,32 @@ const Contacts = () => {
             </Link>
           </div>
         </div>
-        <button onClick={handleLogout} className="flex items-center gap-3 px-3 py-2.5 text-gray-600 hover:bg-red-50 hover:text-red-600 rounded-lg">
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
+        <button
+          onClick={handleLogout}
+          className="flex items-center gap-3 px-3 py-2.5 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+        >
+          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"
+              d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1">
+            </path>
+          </svg>
           <span className="font-medium text-sm">Logout</span>
         </button>
       </div>
 
       {/* Main */}
       <div className="flex-1 flex flex-col overflow-y-auto">
-        {/* Top Nav */}
-        <div className="bg-white border-b border-gray-200 h-16 flex items-center justify-between px-8">
+        {/* Mobile Top Bar (CodeRabbit fix) */}
+        <div className="md:hidden flex items-center justify-between bg-white border-b border-gray-200 px-4 py-3">
+          <span className="font-bold text-blue-600 text-sm">Contact Manager</span>
+          <div className="flex items-center gap-3">
+            <Link to="/profile" className="text-blue-600 text-sm font-medium">Profile</Link>
+            <button onClick={handleLogout} className="text-red-600 text-sm font-medium">Logout</button>
+          </div>
+        </div>
+
+        {/* Top Nav (desktop) */}
+        <div className="hidden md:flex bg-white border-b border-gray-200 h-16 items-center justify-between px-8">
           <h1 className="text-xl font-bold text-gray-800">All Contacts</h1>
           <input placeholder="Search contacts..." className="border rounded-lg px-3 py-1.5 text-sm w-64" />
         </div>
@@ -129,4 +145,5 @@ const Contacts = () => {
     </div>
   );
 };
+
 export default Contacts;
