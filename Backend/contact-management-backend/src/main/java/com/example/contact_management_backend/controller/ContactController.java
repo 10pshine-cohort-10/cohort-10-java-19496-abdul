@@ -10,6 +10,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Map;
+
 @RestController
 @RequestMapping("/api/contacts")
 @RequiredArgsConstructor
@@ -33,5 +35,23 @@ public class ContactController {
             Authentication authentication) {
         String ownerEmail = authentication.getName();
         return ResponseEntity.ok(contactService.getContacts(ownerEmail, page, size, search));
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<ContactDto> updateContact(
+            @PathVariable Long id,
+            @Valid @RequestBody ContactRequest request,
+            Authentication authentication) {
+        String ownerEmail = authentication.getName();
+        return ResponseEntity.ok(contactService.updateContact(id, ownerEmail, request));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<?> deleteContact(
+            @PathVariable Long id,
+            Authentication authentication) {
+        String ownerEmail = authentication.getName();
+        contactService.deleteContact(id, ownerEmail);
+        return ResponseEntity.ok(Map.of("message", "Contact deleted successfully"));
     }
 }

@@ -67,4 +67,14 @@ export const createContact = (contactData, token) =>
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
 
+export const updateContact = (id, contactData, token) =>
+  api.put(`/contacts/${id}`, contactData, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+
+export const deleteContact = (id, token) =>
+  api.delete(`/contacts/${id}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+
 export default api;

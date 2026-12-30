@@ -57,6 +57,45 @@ public class ContactService {
         return contactRepository.findByOwnerEmail(ownerEmail, pageable).map(this::mapToDto);
     }
 
+    @Transactional
+    public ContactDto updateContact(Long id, String ownerEmail, ContactRequest request) {
+        Contact contact = contactRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Contact not found"));
+
+        if (!contact.getOwnerEmail().equals(ownerEmail)) {
+            throw new RuntimeException("You are not allowed to update this contact");
+        }
+
+        contact.setFirstName(request.getFirstName());
+        contact.setLastName(request.getLastName());
+        contact.setTitle(request.getTitle());
+
+        contact.getEmails().clear();
+        contact.getEmails().addAll(request.getEmails().stream()
+                .map(e -> new Contact.EmailEntry(e.getLabel(), e.getAddress()))
+                .collect(Collectors.toList()));
+
+        contact.getPhones().clear();
+        contact.getPhones().addAll(request.getPhones().stream()
+                .map(p -> new Contact.PhoneEntry(p.getLabel(), p.getNumber()))
+                .collect(Collectors.toList()));
+
+        Contact saved = contactRepository.save(contact);
+        return mapToDto(saved);
+    }
+
+    @Transactional
+    public void deleteContact(Long id, String ownerEmail) {
+        Contact contact = contactRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Contact not found"));
+
+        if (!contact.getOwnerEmail().equals(ownerEmail)) {
+            throw new RuntimeException("You are not allowed to delete this contact");
+        }
+
+        contactRepository.delete(contact);
+    }
+
     private ContactDto mapToDto(Contact contact) {
         return ContactDto.builder()
                 .id(contact.getId())

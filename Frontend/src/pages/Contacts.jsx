@@ -2,6 +2,8 @@ import { useEffect, useState, useCallback, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { getContacts, getStoredToken } from '../services/api';
 import CreateContactModal from '../components/CreateContactModal';
+import EditContactModal from '../components/EditContactModal';
+import DeleteConfirmModal from '../components/DeleteConfirmModal';
 
 const Contacts = () => {
   const [contacts, setContacts] = useState([]);
@@ -10,7 +12,9 @@ const Contacts = () => {
   const [totalElements, setTotalElements] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [editContact, setEditContact] = useState(null);
+  const [deleteContact, setDeleteContact] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const debounceRef = useRef(null);
   const navigate = useNavigate();
@@ -36,7 +40,6 @@ const Contacts = () => {
     fetchContacts(0);
   }, [navigate, tabToken, fetchContacts]);
 
-  // Cleanup debounce timer on unmount
   useEffect(() => {
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
@@ -118,7 +121,7 @@ const Contacts = () => {
           <div className="flex justify-between items-center mb-2">
             <h2 className="text-2xl font-bold text-gray-900">My Contacts</h2>
             <button
-              onClick={() => setIsModalOpen(true)}
+              onClick={() => setIsCreateModalOpen(true)}
               className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700"
             >
               + Add New Contact
@@ -155,6 +158,7 @@ const Contacts = () => {
                     <th className="text-left px-6 py-3 text-xs font-semibold text-gray-500 uppercase">Title</th>
                     <th className="text-left px-6 py-3 text-xs font-semibold text-gray-500 uppercase">Email</th>
                     <th className="text-left px-6 py-3 text-xs font-semibold text-gray-500 uppercase">Phone</th>
+                    <th className="text-left px-6 py-3 text-xs font-semibold text-gray-500 uppercase">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -164,6 +168,24 @@ const Contacts = () => {
                       <td className="px-6 py-4 text-sm text-gray-600">{c.title || '—'}</td>
                       <td className="px-6 py-4 text-sm text-gray-600">{c.emails?.[0]?.address || '—'}</td>
                       <td className="px-6 py-4 text-sm text-gray-600">{c.phones?.[0]?.number || '—'}</td>
+                      <td className="px-6 py-4 text-sm">
+                        <div className="flex gap-2">
+                          <button
+                            onClick={() => setEditContact(c)}
+                            aria-label={`Edit ${c.firstName} ${c.lastName}`}
+                            className="text-blue-600 hover:text-blue-700"
+                          >
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
+                          </button>
+                          <button
+                            onClick={() => setDeleteContact(c)}
+                            aria-label={`Delete ${c.firstName} ${c.lastName}`}
+                            className="text-red-600 hover:text-red-700"
+                          >
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                          </button>
+                        </div>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -178,12 +200,26 @@ const Contacts = () => {
         </div>
       </div>
 
-      {/* Create Contact Modal */}
+      {/* Modals */}
       <CreateContactModal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
+        isOpen={isCreateModalOpen}
+        onClose={() => setIsCreateModalOpen(false)}
         onSuccess={() => fetchContacts(0)}
         token={tabToken}
+      />
+      <EditContactModal
+        isOpen={!!editContact}
+        onClose={() => setEditContact(null)}
+        onSuccess={() => fetchContacts(page)}
+        token={tabToken}
+        contact={editContact}
+      />
+      <DeleteConfirmModal
+        isOpen={!!deleteContact}
+        onClose={() => setDeleteContact(null)}
+        onSuccess={() => fetchContacts(page)}
+        token={tabToken}
+        contact={deleteContact}
       />
     </div>
   );
