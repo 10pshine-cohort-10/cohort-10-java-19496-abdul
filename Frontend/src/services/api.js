@@ -52,4 +52,10 @@ export const changePassword = (passwordData, token) =>
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
 
+// Contacts API (Chunk 1)
+export const getContacts = (page = 0, size = 10, token) =>
+  api.get(`/contacts?page=${page}&size=${size}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+
 export default api;
