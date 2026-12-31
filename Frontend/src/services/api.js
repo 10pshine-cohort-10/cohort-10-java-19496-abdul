@@ -52,9 +52,28 @@ export const changePassword = (passwordData, token) =>
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
 
-// Contacts API (Chunk 1)
-export const getContacts = (page = 0, size = 10, token) =>
-  api.get(`/contacts?page=${page}&size=${size}`, {
+// Contacts API
+export const getContacts = (page = 0, size = 10, search = '', token) => {
+  const params = new URLSearchParams({ page, size });
+  if (search && search.trim()) params.append('search', search.trim());
+
+  return api.get(`/contacts?${params.toString()}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+};
+
+export const createContact = (contactData, token) =>
+  api.post('/contacts', contactData, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+
+export const updateContact = (id, contactData, token) =>
+  api.put(`/contacts/${id}`, contactData, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+
+export const deleteContact = (id, token) =>
+  api.delete(`/contacts/${id}`, {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
 
