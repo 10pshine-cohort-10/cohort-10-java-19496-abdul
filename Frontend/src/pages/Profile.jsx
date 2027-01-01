@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { getProfile, changePassword, uploadProfilePicture, getStoredToken } from '../services/api';
+import { getProfile, changePassword, uploadProfilePicture, getStoredToken, logoutUser } from '../services/api';
 
 const Profile = () => {
   const [user, setUser] = useState(null);
@@ -25,19 +25,29 @@ const Profile = () => {
       return;
     }
 
+    let cancelled = false;
+
     getProfile(tabToken)
       .then((res) => {
+        if (cancelled) return;
         setUser(res.data);
         setError('');
       })
       .catch((err) => {
+        if (cancelled) return;
         if (err.response?.status === 401 || err.response?.status === 403) {
           navigate('/login');
         } else {
           setError('Network error: Failed to load profile. Please try again later.');
         }
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [navigate, tabToken]);
 
   useEffect(() => {
@@ -46,7 +56,12 @@ const Profile = () => {
     };
   }, []);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    try {
+      await logoutUser(tabToken);
+    } catch (e) {
+      console.error('Logout API failed:', e);
+    }
     try {
       localStorage.removeItem('token');
       sessionStorage.removeItem('token');
@@ -106,10 +121,10 @@ const Profile = () => {
             height = maxSize;
           }
 
-          canvas.width = width;
-          canvas.height = height;
+          canvas.width = Math.max(1, Math.round(width));
+          canvas.height = Math.max(1, Math.round(height));
           const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0, width, height);
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
           const base64 = canvas.toDataURL('image/jpeg', 0.8);
           uploadDP(base64);
         } catch (err) {

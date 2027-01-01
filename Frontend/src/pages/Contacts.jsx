@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { getContacts, getStoredToken, getProfile } from '../services/api';
+import { getContacts, getStoredToken, getProfile, logoutUser } from '../services/api';
 import CreateContactModal from '../components/CreateContactModal';
 import EditContactModal from '../components/EditContactModal';
 import DeleteConfirmModal from '../components/DeleteConfirmModal';
@@ -43,7 +43,6 @@ const Contacts = () => {
     fetchContacts(0);
   }, [navigate, tabToken, fetchContacts]);
 
-  // Load profile once per token (separate from search)
   useEffect(() => {
     if (!tabToken) return;
     getProfile(tabToken)
@@ -66,8 +65,24 @@ const Contacts = () => {
     }, 300);
   };
 
-  const handleLogout = () => {
-    try { localStorage.removeItem('token'); sessionStorage.removeItem('token'); } catch (e) { console.error(e); }
+  const clearSearch = () => {
+    setSearchQuery('');
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    fetchContacts(0, '');
+  };
+
+  const handleLogout = async () => {
+    try {
+      await logoutUser(tabToken);
+    } catch (e) {
+      console.error('Logout API failed:', e);
+    }
+    try {
+      localStorage.removeItem('token');
+      sessionStorage.removeItem('token');
+    } catch (e) {
+      console.error(e);
+    }
     navigate('/login');
   };
 
@@ -120,32 +135,24 @@ const Contacts = () => {
         {/* Top Nav (desktop) */}
         <div className="hidden md:flex bg-white border-b border-gray-200 h-16 items-center justify-between px-8">
           <h1 className="text-xl font-bold text-gray-800">All Contacts</h1>
-          <div className="flex items-center gap-4">
-            <input
-              value={searchQuery}
-              onChange={handleSearchChange}
-              placeholder="Search contacts..."
-              className="border rounded-lg px-3 py-1.5 text-sm w-64"
-            />
-            {user && (
-              <div className="flex items-center gap-2 pl-4 border-l border-gray-200">
-                {user.profilePicture ? (
-                  <img
-                    src={user.profilePicture}
-                    alt="DP"
-                    className="w-8 h-8 rounded-full object-cover"
-                  />
-                ) : (
-                  <div className="w-8 h-8 bg-gray-200 rounded-full flex items-center justify-center text-sm font-bold text-gray-600">
-                    {user.firstName?.[0]}{user.lastName?.[0]}
-                  </div>
-                )}
-                <span className="text-sm font-medium text-gray-700">
-                  {user.firstName} {user.lastName}
-                </span>
-              </div>
-            )}
-          </div>
+          {user && (
+            <div className="flex items-center gap-2">
+              {user.profilePicture ? (
+                <img
+                  src={user.profilePicture}
+                  alt="DP"
+                  className="w-8 h-8 rounded-full object-cover"
+                />
+              ) : (
+                <div className="w-8 h-8 bg-gray-200 rounded-full flex items-center justify-center text-sm font-bold text-gray-600">
+                  {user.firstName?.[0]}{user.lastName?.[0]}
+                </div>
+              )}
+              <span className="text-sm font-medium text-gray-700">
+                {user.firstName} {user.lastName}
+              </span>
+            </div>
+          )}
         </div>
 
         <div className="p-8 max-w-6xl mx-auto w-full">
@@ -161,13 +168,32 @@ const Contacts = () => {
           <p className="text-sm text-gray-500 mb-6">{totalElements} total contacts</p>
 
           <div className="flex gap-3 mb-4">
-            <input
-              value={searchQuery}
-              onChange={handleSearchChange}
-              placeholder="Search by first name or last name..."
-              className="flex-1 border rounded-lg px-3 py-2 text-sm"
-            />
-            <select className="border rounded-lg px-3 py-2 text-sm">
+            <div className="relative flex-1">
+              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none">
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"></path>
+                </svg>
+              </span>
+              <input
+                value={searchQuery}
+                onChange={handleSearchChange}
+                placeholder="Search by first name or last name..."
+                className="w-full border border-gray-200 bg-white rounded-lg pl-9 pr-9 py-2 text-sm transition-all focus:outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={clearSearch}
+                  aria-label="Clear search"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-full p-0.5 transition-colors"
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"></path>
+                  </svg>
+                </button>
+              )}
+            </div>
+            <select className="border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100">
               <option>Sort: First Name (A-Z)</option>
             </select>
           </div>
@@ -185,6 +211,7 @@ const Contacts = () => {
               <table className="w-full">
                 <thead className="bg-gray-50 border-b">
                   <tr>
+                    <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase w-12">S.No</th>
                     <th className="text-left px-6 py-3 text-xs font-semibold text-gray-500 uppercase">Name</th>
                     <th className="text-left px-6 py-3 text-xs font-semibold text-gray-500 uppercase">Title</th>
                     <th className="text-left px-6 py-3 text-xs font-semibold text-gray-500 uppercase">Email</th>
@@ -193,8 +220,11 @@ const Contacts = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  {contacts.map(c => (
+                  {contacts.map((c, index) => (
                     <tr key={c.id} className="border-b last:border-b-0 hover:bg-gray-50">
+                      <td className="px-4 py-4 text-sm text-gray-500 font-medium">
+                        {page * 10 + index + 1}
+                      </td>
                       <td
                         className="px-6 py-4 text-sm font-medium text-gray-900 cursor-pointer hover:text-blue-600"
                         onClick={() => setViewContact(c)}

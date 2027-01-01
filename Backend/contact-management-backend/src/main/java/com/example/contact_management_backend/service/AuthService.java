@@ -9,6 +9,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
+
 @Service
 @RequiredArgsConstructor
 public class AuthService {
@@ -16,6 +20,9 @@ public class AuthService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtUtil jwtUtil;
+
+    // In-memory blacklist of revoked tokens (until expiry)
+    private final Set<String> tokenBlacklist = Collections.synchronizedSet(new HashSet<>());
 
     public String registerUser(RegisterRequest request) {
         if (userRepository.existsByEmail(request.getEmail())) {
@@ -52,5 +59,15 @@ public class AuthService {
         }
 
         return jwtUtil.generateToken(user.getEmail());
+    }
+
+    public void logout(String token) {
+        if (token != null && !token.isBlank()) {
+            tokenBlacklist.add(token);
+        }
+    }
+
+    public boolean isTokenBlacklisted(String token) {
+        return token != null && tokenBlacklist.contains(token);
     }
 }
