@@ -2,6 +2,7 @@ package com.example.contact_management_backend.dto;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
@@ -18,6 +19,8 @@ public class RegisterRequest {
     private String email;
 
     @NotBlank(message = "Phone number is required")
+    // Phone number sirf digits, +, -, ya spaces allow karega
+    @Pattern(regexp = "^[0-9+\\- ]{10,15}$", message = "Invalid phone number format")
     private String phoneNumber;
 
     @NotBlank(message = "Password is required")
