@@ -1,9 +1,10 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { getContacts, getStoredToken } from '../services/api';
+import { getContacts, getStoredToken, getProfile } from '../services/api';
 import CreateContactModal from '../components/CreateContactModal';
 import EditContactModal from '../components/EditContactModal';
 import DeleteConfirmModal from '../components/DeleteConfirmModal';
+import ViewContactModal from '../components/ViewContactModal';
 
 const Contacts = () => {
   const [contacts, setContacts] = useState([]);
@@ -15,7 +16,9 @@ const Contacts = () => {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [editContact, setEditContact] = useState(null);
   const [deleteContact, setDeleteContact] = useState(null);
+  const [viewContact, setViewContact] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [user, setUser] = useState(null);
   const debounceRef = useRef(null);
   const navigate = useNavigate();
   const [tabToken] = useState(() => getStoredToken());
@@ -38,6 +41,9 @@ const Contacts = () => {
   useEffect(() => {
     if (!tabToken) { navigate('/login'); return; }
     fetchContacts(0);
+    getProfile(tabToken)
+      .then((res) => setUser(res.data))
+      .catch(() => { /* silently ignore */ });
   }, [navigate, tabToken, fetchContacts]);
 
   useEffect(() => {
@@ -109,12 +115,32 @@ const Contacts = () => {
         {/* Top Nav (desktop) */}
         <div className="hidden md:flex bg-white border-b border-gray-200 h-16 items-center justify-between px-8">
           <h1 className="text-xl font-bold text-gray-800">All Contacts</h1>
-          <input
-            value={searchQuery}
-            onChange={handleSearchChange}
-            placeholder="Search contacts..."
-            className="border rounded-lg px-3 py-1.5 text-sm w-64"
-          />
+          <div className="flex items-center gap-4">
+            <input
+              value={searchQuery}
+              onChange={handleSearchChange}
+              placeholder="Search contacts..."
+              className="border rounded-lg px-3 py-1.5 text-sm w-64"
+            />
+            {user && (
+              <div className="flex items-center gap-2 pl-4 border-l border-gray-200">
+                {user.profilePicture ? (
+                  <img
+                    src={user.profilePicture}
+                    alt="DP"
+                    className="w-8 h-8 rounded-full object-cover"
+                  />
+                ) : (
+                  <div className="w-8 h-8 bg-gray-200 rounded-full flex items-center justify-center text-sm font-bold text-gray-600">
+                    {user.firstName?.[0]}{user.lastName?.[0]}
+                  </div>
+                )}
+                <span className="text-sm font-medium text-gray-700">
+                  {user.firstName} {user.lastName}
+                </span>
+              </div>
+            )}
+          </div>
         </div>
 
         <div className="p-8 max-w-6xl mx-auto w-full">
@@ -164,12 +190,25 @@ const Contacts = () => {
                 <tbody>
                   {contacts.map(c => (
                     <tr key={c.id} className="border-b last:border-b-0 hover:bg-gray-50">
-                      <td className="px-6 py-4 text-sm font-medium text-gray-900">{c.firstName} {c.lastName}</td>
+                      <td
+                        className="px-6 py-4 text-sm font-medium text-gray-900 cursor-pointer hover:text-blue-600"
+                        onClick={() => setViewContact(c)}
+                        title="View contact"
+                      >
+                        {c.firstName} {c.lastName}
+                      </td>
                       <td className="px-6 py-4 text-sm text-gray-600">{c.title || '—'}</td>
                       <td className="px-6 py-4 text-sm text-gray-600">{c.emails?.[0]?.address || '—'}</td>
                       <td className="px-6 py-4 text-sm text-gray-600">{c.phones?.[0]?.number || '—'}</td>
                       <td className="px-6 py-4 text-sm">
-                        <div className="flex gap-2">
+                        <div className="flex gap-3">
+                          <button
+                            onClick={() => setViewContact(c)}
+                            aria-label={`View ${c.firstName} ${c.lastName}`}
+                            className="text-gray-600 hover:text-gray-800"
+                          >
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
+                          </button>
                           <button
                             onClick={() => setEditContact(c)}
                             aria-label={`Edit ${c.firstName} ${c.lastName}`}
@@ -220,6 +259,11 @@ const Contacts = () => {
         onSuccess={() => fetchContacts(page)}
         token={tabToken}
         contact={deleteContact}
+      />
+      <ViewContactModal
+        isOpen={!!viewContact}
+        onClose={() => setViewContact(null)}
+        contact={viewContact}
       />
     </div>
   );

@@ -52,6 +52,11 @@ export const changePassword = (passwordData, token) =>
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
 
+export const uploadProfilePicture = (base64Image, token) =>
+  api.post('/users/profile-picture', { image: base64Image }, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+
 // Contacts API
 export const getContacts = (page = 0, size = 10, search = '', token) => {
   const params = new URLSearchParams({ page, size });

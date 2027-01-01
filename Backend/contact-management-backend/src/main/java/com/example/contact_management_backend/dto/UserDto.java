@@ -10,5 +10,6 @@ public class UserDto {
     private String lastName;
     private String email;
     private String phoneNumber;
+    private String profilePicture;
     private LocalDateTime createdAt;
 }
