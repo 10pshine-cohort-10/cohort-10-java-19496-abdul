@@ -41,10 +41,15 @@ const Contacts = () => {
   useEffect(() => {
     if (!tabToken) { navigate('/login'); return; }
     fetchContacts(0);
+  }, [navigate, tabToken, fetchContacts]);
+
+  // Load profile once per token (separate from search)
+  useEffect(() => {
+    if (!tabToken) return;
     getProfile(tabToken)
       .then((res) => setUser(res.data))
       .catch(() => { /* silently ignore */ });
-  }, [navigate, tabToken, fetchContacts]);
+  }, [tabToken]);
 
   useEffect(() => {
     return () => {

@@ -56,10 +56,13 @@ const Profile = () => {
     navigate('/login');
   };
 
-  // Image ko resize karke base64 mein convert karein (max 400px)
   const handleImageSelect = (e) => {
     const file = e.target.files?.[0];
+    e.target.value = ''; // reset so same file can be re-selected
     if (!file) return;
+
+    // Guard: block overlapping uploads from the moment a selection starts
+    if (isUploadingDP) return;
 
     if (!file.type.startsWith('image/')) {
       setMessage({ type: 'error', text: 'Please select an image file.' });
@@ -71,37 +74,58 @@ const Profile = () => {
       return;
     }
 
+    setIsUploadingDP(true);
+
     const reader = new FileReader();
+
+    reader.onerror = () => {
+      setMessage({ type: 'error', text: 'Failed to read the selected file. Please try another.' });
+      setIsUploadingDP(false);
+    };
+
     reader.onload = (event) => {
       const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        const maxSize = 400;
-        let width = img.width;
-        let height = img.height;
 
-        if (width > height && width > maxSize) {
-          height = (height * maxSize) / width;
-          width = maxSize;
-        } else if (height > maxSize) {
-          width = (width * maxSize) / height;
-          height = maxSize;
-        }
-
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, width, height);
-        const base64 = canvas.toDataURL('image/jpeg', 0.8);
-        uploadDP(base64);
+      img.onerror = () => {
+        setMessage({ type: 'error', text: 'Could not decode the image. Please try another file.' });
+        setIsUploadingDP(false);
       };
+
+      img.onload = () => {
+        try {
+          const canvas = document.createElement('canvas');
+          const maxSize = 400;
+          let width = img.width;
+          let height = img.height;
+
+          if (width > height && width > maxSize) {
+            height = (height * maxSize) / width;
+            width = maxSize;
+          } else if (height > maxSize) {
+            width = (width * maxSize) / height;
+            height = maxSize;
+          }
+
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+          const base64 = canvas.toDataURL('image/jpeg', 0.8);
+          uploadDP(base64);
+        } catch (err) {
+          console.error('Canvas conversion failed:', err);
+          setMessage({ type: 'error', text: 'Failed to process the image. Please try another.' });
+          setIsUploadingDP(false);
+        }
+      };
+
       img.src = event.target.result;
     };
+
     reader.readAsDataURL(file);
   };
 
   const uploadDP = async (base64) => {
-    setIsUploadingDP(true);
     setMessage({ type: '', text: '' });
     try {
       await uploadProfilePicture(base64, tabToken);

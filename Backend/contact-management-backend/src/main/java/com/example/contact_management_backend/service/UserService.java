@@ -33,6 +33,7 @@ public class UserService {
         return dto;
     }
 
+    @Transactional
     public void changePassword(String email, ChangePasswordRequest request) {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new UserNotFoundException("User not found"));
@@ -47,10 +48,9 @@ public class UserService {
 
     @Transactional
     public void updateProfilePicture(String email, String base64Image) {
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new UserNotFoundException("User not found"));
-
-        user.setProfilePicture(base64Image);
-        userRepository.save(user);
+        int updated = userRepository.updateProfilePictureByEmail(email, base64Image);
+        if (updated == 0) {
+            throw new UserNotFoundException("User not found");
+        }
     }
 }
