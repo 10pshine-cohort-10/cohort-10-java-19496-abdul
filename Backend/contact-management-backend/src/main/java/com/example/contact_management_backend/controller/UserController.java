@@ -30,4 +30,19 @@ public class UserController {
         userService.changePassword(email, request);
         return ResponseEntity.ok(Map.of("message", "Password changed successfully"));
     }
+
+    @PostMapping("/profile-picture")
+    public ResponseEntity<?> uploadProfilePicture(
+            @RequestBody Map<String, String> body,
+            Authentication authentication) {
+        String email = authentication.getName();
+        String base64Image = body.get("image");
+
+        if (base64Image == null || base64Image.isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Image is required"));
+        }
+
+        userService.updateProfilePicture(email, base64Image);
+        return ResponseEntity.ok(Map.of("message", "Profile picture updated"));
+    }
 }

@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { getProfile, changePassword, getStoredToken } from '../services/api';
+import { getProfile, changePassword, uploadProfilePicture, getStoredToken, logoutUser } from '../services/api';
 
 const Profile = () => {
   const [user, setUser] = useState(null);
@@ -10,10 +10,13 @@ const Profile = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isUploadingDP, setIsUploadingDP] = useState(false);
+  const [dpMenuOpen, setDpMenuOpen] = useState(false);
   const timeoutRef = useRef(null);
+  const fileInputRef = useRef(null);
+  const cameraInputRef = useRef(null);
   const navigate = useNavigate();
 
-  // Tab-scoped token (read once on mount)
   const [tabToken] = useState(() => getStoredToken());
 
   useEffect(() => {
@@ -22,19 +25,29 @@ const Profile = () => {
       return;
     }
 
+    let cancelled = false;
+
     getProfile(tabToken)
       .then((res) => {
+        if (cancelled) return;
         setUser(res.data);
         setError('');
       })
       .catch((err) => {
+        if (cancelled) return;
         if (err.response?.status === 401 || err.response?.status === 403) {
           navigate('/login');
         } else {
           setError('Network error: Failed to load profile. Please try again later.');
         }
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [navigate, tabToken]);
 
   useEffect(() => {
@@ -43,7 +56,12 @@ const Profile = () => {
     };
   }, []);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    try {
+      await logoutUser(tabToken);
+    } catch (e) {
+      console.error('Logout API failed:', e);
+    }
     try {
       localStorage.removeItem('token');
       sessionStorage.removeItem('token');
@@ -51,6 +69,90 @@ const Profile = () => {
       console.error("Storage access failed during logout:", error);
     }
     navigate('/login');
+  };
+
+  const handleImageSelect = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = ''; // reset so same file can be re-selected
+    if (!file) return;
+
+    // Guard: block overlapping uploads from the moment a selection starts
+    if (isUploadingDP) return;
+
+    if (!file.type.startsWith('image/')) {
+      setMessage({ type: 'error', text: 'Please select an image file.' });
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setMessage({ type: 'error', text: 'Image must be smaller than 5MB.' });
+      return;
+    }
+
+    setIsUploadingDP(true);
+
+    const reader = new FileReader();
+
+    reader.onerror = () => {
+      setMessage({ type: 'error', text: 'Failed to read the selected file. Please try another.' });
+      setIsUploadingDP(false);
+    };
+
+    reader.onload = (event) => {
+      const img = new Image();
+
+      img.onerror = () => {
+        setMessage({ type: 'error', text: 'Could not decode the image. Please try another file.' });
+        setIsUploadingDP(false);
+      };
+
+      img.onload = () => {
+        try {
+          const canvas = document.createElement('canvas');
+          const maxSize = 400;
+          let width = img.width;
+          let height = img.height;
+
+          if (width > height && width > maxSize) {
+            height = (height * maxSize) / width;
+            width = maxSize;
+          } else if (height > maxSize) {
+            width = (width * maxSize) / height;
+            height = maxSize;
+          }
+
+          canvas.width = Math.max(1, Math.round(width));
+          canvas.height = Math.max(1, Math.round(height));
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          const base64 = canvas.toDataURL('image/jpeg', 0.8);
+          uploadDP(base64);
+        } catch (err) {
+          console.error('Canvas conversion failed:', err);
+          setMessage({ type: 'error', text: 'Failed to process the image. Please try another.' });
+          setIsUploadingDP(false);
+        }
+      };
+
+      img.src = event.target.result;
+    };
+
+    reader.readAsDataURL(file);
+  };
+
+  const uploadDP = async (base64) => {
+    setMessage({ type: '', text: '' });
+    try {
+      await uploadProfilePicture(base64, tabToken);
+      setUser((prev) => ({ ...prev, profilePicture: base64 }));
+      setMessage({ type: 'success', text: 'Profile picture updated!' });
+      setTimeout(() => setMessage({ type: '', text: '' }), 2000);
+    } catch (err) {
+      setMessage({ type: 'error', text: err.response?.data?.error || 'Failed to upload profile picture.' });
+    } finally {
+      setIsUploadingDP(false);
+      setDpMenuOpen(false);
+    }
   };
 
   const handlePasswordChange = async (e) => {
@@ -118,16 +220,16 @@ const Profile = () => {
         </div>
         
         <button
-  onClick={handleLogout}
-  className="flex items-center gap-3 px-3 py-2.5 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
->
-  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"
-      d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1">
-    </path>
-  </svg>
-  <span className="font-medium text-sm">Logout</span>
-</button>
+          onClick={handleLogout}
+          className="flex items-center gap-3 px-3 py-2.5 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+        >
+          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"
+              d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1">
+            </path>
+          </svg>
+          <span className="font-medium text-sm">Logout</span>
+        </button>
       </div>
 
       {/* Main Content */}
@@ -135,25 +237,88 @@ const Profile = () => {
         <div className="bg-white border-b border-gray-200 h-16 flex items-center justify-between px-8">
           <h1 className="text-xl font-bold text-gray-800">My Profile</h1>
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 bg-gray-200 rounded-full flex items-center justify-center text-sm font-bold text-gray-600">
-              {user.firstName[0]}{user.lastName[0]}
-            </div>
+            {user.profilePicture ? (
+              <img src={user.profilePicture} alt="DP" className="w-8 h-8 rounded-full object-cover" />
+            ) : (
+              <div className="w-8 h-8 bg-gray-200 rounded-full flex items-center justify-center text-sm font-bold text-gray-600">
+                {user.firstName[0]}{user.lastName[0]}
+              </div>
+            )}
             <span className="text-sm font-medium text-gray-700">{user.firstName} {user.lastName}</span>
           </div>
         </div>
 
         <div className="p-8 max-w-5xl mx-auto space-y-6">
+          {/* Profile Header with DP Upload */}
           <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 flex items-center justify-between">
             <div className="flex items-center gap-4">
-              <div className="w-16 h-16 bg-gray-100 border border-gray-200 rounded-full flex items-center justify-center text-xl font-bold text-gray-500">
-                {user.firstName[0]}{user.lastName[0]}
+              <div className="relative">
+                {user.profilePicture ? (
+                  <img
+                    src={user.profilePicture}
+                    alt="Profile"
+                    className="w-16 h-16 rounded-full object-cover border border-gray-200"
+                  />
+                ) : (
+                  <div className="w-16 h-16 bg-gray-100 border border-gray-200 rounded-full flex items-center justify-center text-xl font-bold text-gray-500">
+                    {user.firstName[0]}{user.lastName[0]}
+                  </div>
+                )}
+                <button
+                  onClick={() => setDpMenuOpen(!dpMenuOpen)}
+                  className="absolute -bottom-1 -right-1 bg-blue-600 text-white p-1 rounded-full hover:bg-blue-700"
+                  aria-label="Change profile picture"
+                  disabled={isUploadingDP}
+                >
+                  <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"></path>
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                  </svg>
+                </button>
+
+                {dpMenuOpen && (
+                  <div className="absolute top-full left-0 mt-2 bg-white border border-gray-200 rounded-lg shadow-lg z-10 w-44">
+                    <button
+                      onClick={() => { fileInputRef.current?.click(); }}
+                      className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-2"
+                    >
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                      Choose File
+                    </button>
+                    <button
+                      onClick={() => { cameraInputRef.current?.click(); }}
+                      className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-2"
+                    >
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"></path><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                      Take Photo
+                    </button>
+                  </div>
+                )}
+
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={handleImageSelect}
+                />
+                <input
+                  ref={cameraInputRef}
+                  type="file"
+                  accept="image/*"
+                  capture="user"
+                  className="hidden"
+                  onChange={handleImageSelect}
+                />
               </div>
+
               <div>
                 <h2 className="text-2xl font-bold text-gray-900">{user.firstName} {user.lastName}</h2>
                 <p className="text-sm text-gray-500">{user.email}</p>
                 <span className="inline-block mt-2 px-2.5 py-0.5 bg-blue-100 text-blue-700 text-xs font-semibold rounded-full">
                   Workspace Admin
                 </span>
+                {isUploadingDP && <p className="text-xs text-blue-600 mt-1">Uploading...</p>}
               </div>
             </div>
             <div className="flex gap-3">
@@ -213,6 +378,12 @@ const Profile = () => {
               </div>
             </div>
           </div>
+
+          {message.text && (
+            <div className={`p-3 rounded-md text-sm ${message.type === 'error' ? 'bg-red-50 text-red-600' : 'bg-green-50 text-green-600'}`}>
+              {message.text}
+            </div>
+          )}
         </div>
       </div>
 

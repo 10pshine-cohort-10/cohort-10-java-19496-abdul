@@ -41,6 +41,11 @@ api.interceptors.request.use((config) => {
 export const registerUser = (userData) => api.post('/auth/register', userData);
 export const loginUser = (loginData) => api.post('/auth/login', loginData);
 
+export const logoutUser = (token) =>
+  api.post('/auth/logout', {}, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+
 // Protected calls: token explicitly pass karein
 export const getProfile = (token) =>
   api.get('/users/profile', {
@@ -49,6 +54,11 @@ export const getProfile = (token) =>
 
 export const changePassword = (passwordData, token) =>
   api.post('/users/change-password', passwordData, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+
+export const uploadProfilePicture = (base64Image, token) =>
+  api.post('/users/profile-picture', { image: base64Image }, {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
 
